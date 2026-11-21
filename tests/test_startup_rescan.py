@@ -1,5 +1,8 @@
 import asyncio
 from datetime import datetime
+from unittest.mock import AsyncMock
+
+from telegram.error import TimedOut
 
 from leaderboardle.bot import LeaderboardBot
 from leaderboardle.config import SGT
@@ -36,3 +39,18 @@ def test_startup_rescan_reconciles_rejected_image(tmp_path, monkeypatch):
     assert rows[0]["game"] == "Krillion"
     assert rows[0]["attempts"] == 420
     assert db.unresolved_images(today) == []
+
+
+def test_telegram_image_download_retries_transient_timeout(monkeypatch):
+    telegram_file = AsyncMock()
+    telegram_file.download_as_bytearray.return_value = bytearray(b"image")
+    media = AsyncMock()
+    media.get_file.side_effect = [TimedOut("temporary"), telegram_file]
+    sleep = AsyncMock()
+    monkeypatch.setattr("leaderboardle.bot.asyncio.sleep", sleep)
+
+    result = asyncio.run(LeaderboardBot._download_media(media))
+
+    assert result == b"image"
+    assert media.get_file.await_count == 2
+    sleep.assert_awaited_once_with(1)

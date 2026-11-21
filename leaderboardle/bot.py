@@ -10,6 +10,7 @@ from datetime import date, datetime, time, timedelta
 import pytesseract
 from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ChatType, ParseMode
+from telegram.error import NetworkError
 from telegram.ext import (
     Application,
     CallbackQueryHandler,
@@ -62,6 +63,23 @@ class LeaderboardBot:
         if chat:
             self.db.remember_chat(chat.id, chat.title or "")
 
+    @staticmethod
+    async def _download_media(media, attempts: int = 3) -> bytes:
+        for attempt in range(1, attempts + 1):
+            try:
+                telegram_file = await media.get_file()
+                return bytes(await telegram_file.download_as_bytearray())
+            except NetworkError:
+                if attempt == attempts:
+                    raise
+                delay = attempt
+                LOG.warning(
+                    "Telegram image download failed (attempt %s/%s); retrying in %ss",
+                    attempt, attempts, delay,
+                )
+                await asyncio.sleep(delay)
+        raise RuntimeError("Image download retry loop ended unexpectedly")
+
     async def image_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if not self._chat_allowed(update) or not update.message or not update.effective_user:
             return
@@ -69,8 +87,7 @@ class LeaderboardBot:
         media = update.message.photo[-1] if update.message.photo else update.message.document
         if not media:
             return
-        telegram_file = await media.get_file()
-        image_bytes = bytes(await telegram_file.download_as_bytearray())
+        image_bytes = await self._download_media(media)
         sent_at = update.message.date.astimezone(SGT)
         user = update.effective_user
         self.db.stage_image(

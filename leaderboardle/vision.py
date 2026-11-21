@@ -83,7 +83,12 @@ def _classify_game(text: str, image: np.ndarray) -> str | None:
         and ("dive" in normalized or krillion_palette)
     ) or (
         krillion_palette
-        and ("bearing" in normalized or "krillion" in normalized)
+        and (
+            "bearing" in normalized
+            or "krillion" in normalized
+            or "rarer answers sink deeper" in normalized
+            or ("prompts" in normalized and "seconds each" in normalized)
+        )
     ):
         return "Krillion"
     if "guess distribution" in normalized and (
