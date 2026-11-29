@@ -131,3 +131,14 @@ To inspect or correct scores locally, run:
 ## Contributing
 
 Contributions for new games, recognition improvements, and regression tests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the project layout, test command, and copyable prompts for coding agents.
+
+## Running on the homelab
+
+The bot also runs as a container on the homelab, deployed by Komodo when `main` changes.
+
+- `Dockerfile` builds the image (Python + Tesseract).
+- `lab.toml` describes the deployment. `compose.yaml` is generated from it with `labctl render -f lab.toml -o compose.yaml`; regenerate it after editing `lab.toml`.
+- `data/` and `logs/` live in Docker volumes, so they survive redeploys.
+- `TELEGRAM_BOT_TOKEN` and `ADMINS` (comma-separated usernames, written to `admins.txt` at startup) come from the homelab's secrets.
+
+Only run one copy of the bot per token: two copies fight over Telegram updates.
